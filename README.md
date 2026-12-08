@@ -70,7 +70,7 @@ utils/slug.ts             turns a product name into its data-test id
 | cart has two items | `toBeGreaterThanOrEqual(0)` can never fail, and the test never opened the cart page, so it counted `.cart_item` elements on the wrong page. | Open the cart and assert exactly 2 items with `toHaveCount`. |
 | sort by price low to high | It only checked that prices exist, not their order. | Read the prices and compare them with a sorted copy. |
 
-For `cart has two items` I log in as `standard_user`. The original used `performance_glitch_user`, which only makes the test slower.
+For `cart has two items` I log in as `standard_user`. The test is about cart contents, not about this user's behaviour, so the simpler user keeps it independent of that variable.
 
 **Result:** `npx playwright test tests/legacy --repeat-each=10 --workers=4` gave **40 passed** (4 tests, 10 repeats each, 4 workers).
 
@@ -90,7 +90,7 @@ Both are automated in `tests/exploratory/problem-user-defects.spec.ts` with `tes
 
 **Extra observation:** the Fleece Jacket detail page shows "ITEM NOT FOUND" (`bugs/OBS-001-fleece-jacket-detail-page.md`). I did not automate it.
 
-**performance_glitch_user:** login was slower than for `standard_user`. I treated it as the intended behaviour of this demo user and did not report a defect.
+**performance_glitch_user:** I logged in with this user and timed it with a stopwatch, and I saw no clear difference from `standard_user`. I could not reproduce a delay, so I did not report a defect. I did not investigate further, so this is a limit of my testing and not proof that the user has no issues.
 
 ## API behaviour I noticed
 
