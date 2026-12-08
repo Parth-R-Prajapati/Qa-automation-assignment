@@ -23,25 +23,26 @@ export default defineConfig({
   projects: [
     {
       name: 'setup',
+      testDir: './tests',
       testMatch: /.*\.setup\.ts/,
     },
     {
       name: 'ui',
-      testMatch: /ui\/.*\.spec\.ts/,
+      testDir: './tests/ui',
       dependencies: ['setup'],
       use: { storageState: 'playwright/.auth/standard_user.json' },
     },
     {
       name: 'api',
-      testMatch: /api\/.*\.spec\.ts/,
+      testDir: './tests/api',
     },
     {
       name: 'legacy',
-      testMatch: /legacy\/.*\.spec\.ts/,
+      testDir: './tests/legacy',
     },
     {
       name: 'exploratory',
-      testMatch: /exploratory\/.*\.spec\.ts/,
+      testDir: './tests/exploratory',
     },
   ],
 });

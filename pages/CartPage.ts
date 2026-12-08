@@ -1,35 +1,31 @@
 import { type Locator, type Page, expect } from '@playwright/test';
+import { toTestId } from '../utils/slug';
 
-/**
- * Page object for the SauceDemo cart page.
- * The cart page still uses CSS classes (.cart_item) rather than data-test
- * attributes, so classes are used here deliberately (documented in README).
- */
 export class CartPage {
-  readonly page: Page;
   readonly items: Locator;
+  readonly itemNames: Locator;
   readonly checkoutButton: Locator;
-  readonly cartBadge: Locator;
 
-  constructor(page: Page) {
-    this.page = page;
+  constructor(private readonly page: Page) {
     this.items = page.locator('.cart_item');
+    this.itemNames = page.locator('.cart_item .inventory_item_name');
     this.checkoutButton = page.getByTestId('checkout');
-    this.cartBadge = page.getByTestId('shopping-cart-badge');
   }
 
   async goto(): Promise<void> {
     await this.page.goto('/cart.html');
   }
 
-  async itemNames(): Promise<string[]> {
-    return this.items.locator('.inventory_item_name').allTextContents();
+  async getItemNames(): Promise<string[]> {
+    return this.itemNames.allTextContents();
   }
 
   async removeItem(productName: string): Promise<void> {
-    await this.page
-      .getByTestId(`remove-${productName.toLowerCase().replaceAll(' ', '-')}`)
-      .click();
+    await this.page.getByTestId(`remove-${toTestId(productName)}`).click();
+  }
+
+  async startCheckout(): Promise<void> {
+    await this.checkoutButton.click();
   }
 
   async expectItemCount(count: number): Promise<void> {

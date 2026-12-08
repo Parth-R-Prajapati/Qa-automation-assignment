@@ -1,48 +1,37 @@
 import { type Locator, type Page, expect } from '@playwright/test';
+import { toTestId } from '../utils/slug';
 
 export type SortOption = 'az' | 'za' | 'lohi' | 'hilo';
 
-/**
- * Page object for the SauceDemo inventory (products) page.
- * Relies on data-test attributes provided by the app - much more stable
- * than positional XPath or CSS class chains.
- */
 export class InventoryPage {
-  readonly page: Page;
   readonly title: Locator;
   readonly sortSelect: Locator;
   readonly cartLink: Locator;
   readonly cartBadge: Locator;
-  readonly items: Locator;
   readonly itemNames: Locator;
   readonly itemPrices: Locator;
+  readonly itemImages: Locator;
 
-  constructor(page: Page) {
-    this.page = page;
+  constructor(private readonly page: Page) {
     this.title = page.getByTestId('title');
     this.sortSelect = page.getByTestId('product-sort-container');
     this.cartLink = page.getByTestId('shopping-cart-link');
     this.cartBadge = page.getByTestId('shopping-cart-badge');
-    this.items = page.getByTestId('inventory-item');
     this.itemNames = page.getByTestId('inventory-item-name');
     this.itemPrices = page.getByTestId('inventory-item-price');
+    this.itemImages = page.getByTestId('inventory-item').getByRole('img');
   }
 
   async goto(): Promise<void> {
     await this.page.goto('/inventory.html');
   }
 
-  /** Converts "Sauce Labs Backpack" -> "sauce-labs-backpack" for data-test ids. */
-  private slug(productName: string): string {
-    return productName.toLowerCase().replaceAll(' ', '-');
-  }
-
   async addToCart(productName: string): Promise<void> {
-    await this.page.getByTestId(`add-to-cart-${this.slug(productName)}`).click();
+    await this.page.getByTestId(`add-to-cart-${toTestId(productName)}`).click();
   }
 
-  async removeFromInventory(productName: string): Promise<void> {
-    await this.page.getByTestId(`remove-${this.slug(productName)}`).click();
+  async removeFromCart(productName: string): Promise<void> {
+    await this.page.getByTestId(`remove-${toTestId(productName)}`).click();
   }
 
   async sortBy(option: SortOption): Promise<void> {
@@ -51,11 +40,17 @@ export class InventoryPage {
 
   async getPrices(): Promise<number[]> {
     const texts = await this.itemPrices.allTextContents();
-    return texts.map((t) => parseFloat(t.replace('$', '')));
+    return texts.map((text) => parseFloat(text.replace('$', '')));
   }
 
   async getNames(): Promise<string[]> {
     return this.itemNames.allTextContents();
+  }
+
+  async getImageSources(): Promise<(string | null)[]> {
+    return this.itemImages.evaluateAll((images) =>
+      images.map((image) => image.getAttribute('src')),
+    );
   }
 
   async openCart(): Promise<void> {
@@ -66,12 +61,11 @@ export class InventoryPage {
     await expect(this.title).toHaveText('Products');
   }
 
-  /** Web-first assertion helpers used across tests */
   async expectCartBadge(count: number): Promise<void> {
     if (count === 0) {
       await expect(this.cartBadge).toHaveCount(0);
-    } else {
-      await expect(this.cartBadge).toHaveText(String(count));
+      return;
     }
+    await expect(this.cartBadge).toHaveText(String(count));
   }
 }

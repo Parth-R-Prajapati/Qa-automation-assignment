@@ -1,174 +1,113 @@
-# QA Automation Engineer — Take-Home Assignment
+# QA Automation Assignment
 
-A Playwright + TypeScript automation framework covering:
-1. **UI automation** of [SauceDemo](https://www.saucedemo.com) using the Page Object Model
-2. **API automation** of [Restful-Booker](https://restful-booker.herokuapp.com)
-3. **Root-cause analysis and fixes** for four unreliable legacy tests
-4. **Exploratory testing** with `problem_user` and `performance_glitch_user`, including two reproducible findings with an automated regression test for each
+Playwright and TypeScript framework for the SauceDemo web app and the Restful-Booker API.
 
-> ⚠️ Both target applications are public demo systems — do not load-test them.
-> The suite runs ~30 lightweight tests with low parallelism.
+| Task | Where |
+|---|---|
+| UI automation | `tests/ui`, `pages`, `fixtures` |
+| API automation | `tests/api`, `api` |
+| Unreliable legacy tests | `tests/legacy` |
+| Exploratory testing | `bugs`, `tests/exploratory` |
 
----
+## Setup
 
-## 1. Setup
+You need Node.js 18 or newer and Google Chrome.
 
-Prerequisites: Node.js 18+ and npm.
-
-```bash
-git clone <your-repo-url>
-cd qa-automation-assignment
-npm ci                      # install dependencies
-npx playwright install      # install browsers
+```
+npm install
+npx playwright install chrome
 ```
 
-## 2. Running the tests
+## Running the tests
 
-| Command | What it runs |
+Chrome opens visibly on a normal run. On CI it runs headless.
+
+| Command | What it does |
 |---|---|
-| `npm test` | The full suite (setup + UI + API + legacy + exploratory) |
-| `npm run test:ui` | SauceDemo UI tests only |
-| `npm run test:api` | Restful-Booker API tests only |
+| `npm run test:ui` | UI tests (runs the login setup first) |
+| `npm run test:api` | API tests |
+| `npm run test:exploratory` | Automated checks for the two defects |
+| `npm run test:legacy` | Legacy tests, 10 repeats with 4 workers |
 | `npm run test:smoke` | Tests tagged `@smoke` |
 | `npm run test:regression` | Tests tagged `@regression` |
-| `npm run test:legacy` | Corrected legacy tests, **10 repetitions × 4 workers**: `playwright test tests/legacy --repeat-each=10 --workers=4` |
-| `npm run lint` | ESLint over all TypeScript sources |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript check |
 | `npm run report` | Open the HTML report of the last run |
 
-Useful extras: `npx playwright test --ui` (interactive UI), `--headed` (see the browser),
-`--debug` (step through). Traces/videos are captured automatically on failure.
+Useful options: `--ui` for Playwright's UI mode, and `SLOW_MO=500` to slow the browser down (PowerShell: `$env:SLOW_MO=500`).
 
-## 3. Project structure
+## Structure
 
 ```
-├── playwright.config.ts          # projects: setup, ui, api, legacy, exploratory
-├── pages/                        # Page Object Model classes
-│   ├── LoginPage.ts
-│   ├── InventoryPage.ts
-│   ├── CartPage.ts
-│   └── CheckoutPage.ts
-├── fixtures/fixtures.ts          # injects page objects into tests
-├── api/BookerClient.ts           # reusable API client + booking payload factory
-├── tests/
-│   ├── auth.setup.ts             # logs in once, saves storageState
-│   ├── ui/                       # login, sorting, cart, checkout
-│   ├── api/                      # booking CRUD + negative scenarios
-│   ├── legacy/                   # four corrected legacy tests (Task 3)
-│   └── exploratory/              # automated defect reproductions (Task 4)
-├── scripts/capture-evidence.spec.ts  # one-off screenshots for the bug reports
-├── bugs/                         # bug reports + evidence
-└── .github/workflows/playwright.yml  # CI: lint + full suite on push/PR
+api/BookerClient.ts       API client and booking data builder
+fixtures/fixtures.ts      custom fixtures that provide the page objects
+pages/                    page objects: Login, Inventory, Cart, Checkout
+tests/auth.setup.ts       logs in once and saves storageState
+tests/ui/                 login, sorting, cart, checkout
+tests/api/                booking CRUD and negative tests
+tests/legacy/             the four corrected legacy tests
+tests/exploratory/        automated checks for the defects I found
+bugs/                     bug reports and screenshots
+utils/slug.ts             turns a product name into its data-test id
 ```
 
-## 4. Design decisions
+## Design decisions
 
-- **Page Object Model** — all page knowledge (locators, navigation, actions) lives
-  in `pages/`. Tests read like acceptance criteria and survive DOM changes.
-- **Fixtures** (`fixtures/fixtures.ts`) inject page objects, so tests never
-  construct them manually and stay independent of wiring.
-- **Authentication via `storageState`** — a `setup` project logs in once as
-  `standard_user`; every UI test then starts on the inventory page. Tests that
-  must start logged out (login tests, `problem_user` tests) explicitly override
-  with an empty storageState.
-- **Web-first assertions** (`expect(...).toBeVisible()`, `toHaveText()`,
-  `toHaveCount()`) auto-retry — no `waitForTimeout`, no racing `isVisible()`.
-- **Locators**: `data-test` attributes wherever the app provides them (stable,
-  semantic); IDs (`#user-name`, `#password`) on the login page; CSS classes only
-  where the app exposes nothing better (cart page `.cart_item`). The original
-  positional XPath was replaced.
-- **Independent tests** — no shared mutable state; UI tests rely on the
-  server-side cart in their own browser context.
-- **API client layer** — `BookerClient` hides URL building and token/Cookie
-  auth handling; tests express intent (`client.createBooking(payload)`).
-- **API test isolation** — `buildBooking()` generates a unique payload per test
-  and `afterEach` deletes every booking the test created, keeping the demo DB clean.
-- **Tagging** — `@smoke` / `@regression` (and `@api`, `@defect`) allow running
-  subsets from the CLI via `--grep`.
+- **Page objects and fixtures.** Locators and actions live in `pages/`. Tests get the page objects from fixtures, so they only describe behaviour.
+- **Locators.** I use `data-test` attributes through `getByTestId` (the config sets `testIdAttribute: 'data-test'`). The login inputs use their ids, and the cart page items use their CSS classes.
+- **Authentication.** A `setup` project logs in as `standard_user` once and saves `storageState`. The UI project reuses it. Login tests clear it to start logged out.
+- **Assertions.** Only web-first assertions. No fixed waits.
+- **Independent tests.** Each test sets up its own cart and its own data. There is no shared state.
+- **API client.** `BookerClient` hides the URLs and the token handling. Each test builds a unique booking and an `afterEach` deletes everything it created.
+- **Tags.** `@smoke` and `@regression` (plus `@api` and `@defect`) work with `--grep`.
 
-## 5. Task 3 — legacy tests: what was wrong and what I changed
+## Task 3: legacy tests
 
-| Legacy test | Root cause | Fix |
+| Test | What was wrong | What I changed |
 |---|---|---|
-| **login works** | `page.fill()` not awaited; fixed `waitForTimeout(3000)`; non-web-first `isVisible()` assertion | await every action; delete the fixed wait; web-first `expect(title).toHaveText('Products')` |
-| **add item to cart** | module-level `cartCount` shared across tests (order-dependent); brittle positional XPath | removed shared state — expected badge computed inside the test; `data-test` locator |
-| **cart has two items** | tautological assertion `count >= 0`; never navigated to the cart page before counting `.cart_item` | navigate to cart; exact assertion `expect(items).toHaveCount(2)` |
-| **sort by price low to high** | only asserted `prices.length > 0` — order never checked | parse prices and assert each is `<=` the next |
+| login works | `page.fill` was not awaited, there was a fixed 3 second wait, and `isVisible()` is a one-time check with no retry. | Awaited every action, removed the wait, and used a web-first assertion on the page title. |
+| add item to cart | The shared `cartCount` variable depends on test order, and the XPath depends on the position of elements. | Removed the shared variable, expect a badge of 1, and use the `data-test` locator. |
+| cart has two items | `toBeGreaterThanOrEqual(0)` can never fail, and the test never opened the cart page, so it counted `.cart_item` elements on the wrong page. | Open the cart and assert exactly 2 items with `toHaveCount`. |
+| sort by price low to high | It only checked that prices exist, not their order. | Read the prices and compare them with a sorted copy. |
 
-**Repeat-run result** (`npx playwright test tests/legacy --repeat-each=10 --workers=4`):
+For `cart has two items` I log in as `standard_user`. The original used `performance_glitch_user`, which only makes the test slower.
 
-> 📋 *To be filled in after running:* e.g. `4 passed (4 × 10 repeats, 4 workers) — no flakes across 40 executions.`
+**Result:** `npx playwright test tests/legacy --repeat-each=10 --workers=4` gave **40 passed** (4 tests, 10 repeats each, 4 workers).
 
-**Two practices I follow to avoid these issues:**
+Two practices I will follow:
+1. Await every Playwright action and never use fixed waits. I rely on web-first assertions that retry.
+2. Keep every test independent, and write assertions that can fail, such as exact counts and the real order.
 
-1. **Never use fixed sleeps and never leave actions un-awaited** — every
-   Playwright action is awaited, and synchronisation is done with web-first
-   assertions so the framework retries instead of guessing durations.
-2. **No shared mutable state between tests** — each test builds its own data and
-   expected values; anything cross-test (login state) goes through explicit,
-   supported mechanisms like `storageState`, and assertions must verify the
-   *actual* behaviour (exact counts, real ordering), not trivially-true conditions.
+## Task 4: exploratory testing
 
-## 6. Task 4 — exploratory findings
+I explored the app as `problem_user` and `performance_glitch_user`.
 
-Explored with `problem_user` and `performance_glitch_user`. Two reproducible
-findings (details in `bugs/`):
+**Defects (reports in `bugs/`):**
+1. **BUG-001, High:** "Add to cart" does nothing for Bolt T-Shirt, Fleece Jacket and the Red T-Shirt.
+2. **BUG-002, Medium:** all products show the same image.
 
-1. **[BUG-001 — Medium]** All product images are broken for `problem_user`
-   (`bugs/BUG-001-broken-product-images-problem-user.md`).
-2. **[BUG-002 — High]** "Add to cart" on *Sauce Labs Fleece Jacket* does nothing
-   for `problem_user` (`bugs/BUG-002-fleece-jacket-add-to-cart-problem-user.md`).
+Both are automated in `tests/exploratory/problem-user-defects.spec.ts` with `test.fail()`, so they pass while the defect exists and start failing once it is fixed. The same file has a `standard_user` baseline that runs the same checks, so the failures come from the defects and not from wrong locators.
 
-Both are automated in `tests/exploratory/problem-user-defects.spec.ts` using
-`test.fail()`, so the suite stays green while the defects exist and fails loudly
-once they are fixed (at which point `test.fail()` is removed to turn them into
-regression tests).
+**Extra observation:** the Fleece Jacket detail page shows "ITEM NOT FOUND" (`bugs/OBS-001-fleece-jacket-detail-page.md`). I did not automate it.
 
-A third observation — slow login for `performance_glitch_user` — is documented
-in `bugs/PERF-001-slow-login-performance-glitch-user.md` **with the honest note
-that it is most likely intentional demo behaviour**, reported as a measurement
-rather than a fabricated defect.
+**performance_glitch_user:** login was slower than for `standard_user`. I treated it as the intended behaviour of this demo user and did not report a defect.
 
-Screenshots are captured by running:
-```bash
-npx playwright test scripts/capture-evidence.spec.ts
-```
-and land in `bugs/evidence/`.
+## API behaviour I noticed
 
-## 7. Observed API behaviour worth flagging
+- `DELETE /booking/{id}` returns **201** (my tests check for it). A 200 or 204 is more common, but I cannot tell whether 201 is intended.
+- `POST /booking` with an empty body returns **500** with a plain text body. I expected a 400 with an error message. I do not know if the service treats this as acceptable.
 
-- **Invalid payload → HTTP 500**: `POST /booking` with an empty object returns
-  `500 Internal Server Error`. Semantically a `400 Bad Request`/`422` would be
-  expected; a 500 usually indicates an unhandled exception. Not assumed to be a
-  bug (the demo service may define this as acceptable), but documented here with
-  the test as evidence.
-- Deleting a non-existent / already-deleted booking returns `405` from this
-  service (rather than the more common `404`) — also documented, not assumed to
-  be a bug.
+## Known gaps and assumptions
 
-## 8. Known gaps and assumptions
+- I only tested in Chrome.
+- Tax is checked at 8 percent, which is what the app shows for the items I used.
+- Restful-Booker is a shared public service, so other people's data can affect it. Unique bookings and cleanup reduce that.
+- There is no test for `performance_glitch_user` and no visual testing.
 
-- Tests target the **current production DOM** of SauceDemo, which exposes
-  `data-test` attributes; if the demo app changes, locators in `pages/` are the
-  single place to update.
-- Tax is verified against SauceDemo's documented 8% rate and rounded to cents,
-  matching the app's own display rounding.
-- Restful-Booker is a shared public demo DB; unique payloads plus `afterEach`
-  cleanup minimise interference, but occasional external pollution is possible
-  (retries on CI mitigate this).
-- The legacy repeat-run result line in section 5 and the screenshots in
-  `bugs/evidence/` are placeholders to be filled by running the documented
-  commands on a machine with browsers installed.
+## AI assistance
 
-## 9. AI assistance disclosure
+I used an AI assistant (Claude) to draft the first version of the framework and to help structure this README. After that I ran every project myself and fixed the failures I found (the `data-test` configuration, the lint and type errors, and an API negative test). I found the defects by exploring the app by hand, and I replaced the AI's first bug reports because they were not accurate.
 
-AI tooling (an LLM assistant) was used to **draft the initial scaffolding** of
-this framework — page-object structure, config files and first-pass test code —
-and to help articulate the bug reports. All code was subsequently reviewed,
-adjusted and is fully understood by the author, who can explain every file,
-every locator choice and every assertion in a technical discussion.
+## CI
 
-## 10. CI
-
-`.github/workflows/playwright.yml` runs on every push/PR to `main`:
-`npm ci` → browser install → `npm run lint` → full suite → HTML report uploaded
-as an artifact (7-day retention).
+`.github/workflows/playwright.yml` runs lint, the type check and all tests on every push and pull request.

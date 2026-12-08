@@ -1,7 +1,7 @@
-// @ts-check
 import js from '@eslint/js';
 import tseslint from '@typescript-eslint/eslint-plugin';
 import tsParser from '@typescript-eslint/parser';
+import globals from 'globals';
 
 export default [
   js.configs.recommended,
@@ -9,6 +9,7 @@ export default [
     files: ['**/*.ts'],
     languageOptions: {
       parser: tsParser,
+      globals: { ...globals.node, ...globals.browser },
       parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
     },
     plugins: { '@typescript-eslint': tseslint },

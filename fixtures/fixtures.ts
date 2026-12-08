@@ -4,18 +4,14 @@ import { InventoryPage } from '../pages/InventoryPage';
 import { CartPage } from '../pages/CartPage';
 import { CheckoutPage } from '../pages/CheckoutPage';
 
-/**
- * Custom test fixtures that inject page objects.
- * Usage: import { test, expect } from '../fixtures/fixtures';
- */
-type FrameworkFixtures = {
+type Fixtures = {
   loginPage: LoginPage;
   inventoryPage: InventoryPage;
   cartPage: CartPage;
   checkoutPage: CheckoutPage;
 };
 
-export const test = base.extend<FrameworkFixtures>({
+export const test = base.extend<Fixtures>({
   loginPage: async ({ page }, use) => {
     await use(new LoginPage(page));
   },

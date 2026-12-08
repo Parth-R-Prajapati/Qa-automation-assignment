@@ -1,18 +1,12 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 
-/**
- * Page object for https://www.saucedemo.com login page.
- * Locators: stable ids (#user-name, #password) and data-test attributes.
- */
 export class LoginPage {
-  readonly page: Page;
   readonly usernameInput: Locator;
   readonly passwordInput: Locator;
   readonly loginButton: Locator;
   readonly errorMessage: Locator;
 
-  constructor(page: Page) {
-    this.page = page;
+  constructor(private readonly page: Page) {
     this.usernameInput = page.locator('#user-name');
     this.passwordInput = page.locator('#password');
     this.loginButton = page.getByTestId('login-button');
